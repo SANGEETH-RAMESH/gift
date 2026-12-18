@@ -109,6 +109,7 @@ export async function POST(req: NextRequest) {
         personImage,
         designation: parsed.designation || "",
         department: parsed.department || "",
+        expectedAnswer: parsed.expectedAnswer,
         clues: parsed.clues,
         successMessage: parsed.successMessage,
         failureMessage: parsed.failureMessage,

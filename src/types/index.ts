@@ -1,7 +1,7 @@
 export interface Clue {
   clueNumber: 1 | 2 | 3;
   clueText: string;
-  expectedAnswer: string;
+  expectedAnswer?: string;
 }
 
 export interface QrSettings {
@@ -26,6 +26,7 @@ export interface Challenge {
   personImage: string;
   designation?: string;
   department?: string;
+  expectedAnswer: string;
   clues: Clue[];
   successMessage: string;
   failureMessage: string;

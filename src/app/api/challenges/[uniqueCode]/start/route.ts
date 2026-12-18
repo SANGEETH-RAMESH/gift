@@ -49,7 +49,7 @@ export async function POST(
     if (decoded && decoded.uniqueCode === uniqueCode) {
       const existingSession = db.sessions[decoded.sessionId];
       if (existingSession && existingSession.uniqueCode === uniqueCode) {
-        if (!shouldReset && existingSession.status === "in_progress") {
+        if (existingSession.status === "in_progress" && !shouldReset) {
           return NextResponse.json({
             sessionToken: existingToken,
             status: existingSession.status,
@@ -60,12 +60,14 @@ export async function POST(
         }
 
         if (
-          shouldReset &&
-          existingSession.status === "lost" &&
-          !challenge.allowRetry
+          existingSession.status === "won" ||
+          existingSession.status === "lost"
         ) {
           return NextResponse.json(
-            { error: "Retrying this challenge is disabled by the organizer." },
+            {
+              error:
+                "You have already submitted this challenge and cannot try again.",
+            },
             { status: 403 }
           );
         }
@@ -75,7 +77,7 @@ export async function POST(
 
   const sessionId = crypto.randomBytes(24).toString("hex");
   const now = new Date();
-  const expiresAt = new Date(now.getTime() + 24 * 60 * 60 * 1000);
+  const expiresAt = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
 
   await withStoreWrite((writeDb) => {
     writeDb.sessions[sessionId] = {
@@ -106,13 +108,8 @@ export async function POST(
     { status: 201 }
   );
 
-  response.cookies.set("challenge_session", sessionToken, {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
-    maxAge: 24 * 60 * 60,
-  });
+  // Clear any legacy cookie so clearing localStorage cleanly resets client attempts
+  response.cookies.delete("challenge_session");
 
   return response;
 }

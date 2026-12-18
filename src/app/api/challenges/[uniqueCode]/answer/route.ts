@@ -4,6 +4,7 @@ import {
   extractChallengeSessionToken,
   verifyChallengeSessionToken,
 } from "@/server/auth";
+import { isAnswerMatch } from "@/server/answerMatch";
 import { checkRateLimit, getClientKey } from "@/server/rateLimit";
 import { StoredChallenge, withStoreWrite } from "@/server/store";
 import { serverAnswerSchema } from "@/server/validators";
@@ -112,9 +113,11 @@ export async function POST(
         return { status: 500, body: { error: "Clue data not found" } };
       }
 
-      const normalizedSubmitted = answer.trim().toLowerCase();
-      const normalizedExpected = currentClue.expectedAnswer.trim().toLowerCase();
-      const isCorrect = normalizedSubmitted === normalizedExpected;
+      const expectedAnswer =
+        challenge.expectedAnswer ||
+        currentClue.expectedAnswer ||
+        challenge.personName;
+      const isCorrect = isAnswerMatch(answer, expectedAnswer);
 
       session.attemptsCount += 1;
 

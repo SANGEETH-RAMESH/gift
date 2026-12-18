@@ -30,7 +30,8 @@ function getChallengeSessionKey(uniqueCode: string): string {
 
 export function getChallengeSessionToken(uniqueCode: string): string | null {
   if (typeof window === "undefined") return null;
-  return window.sessionStorage.getItem(getChallengeSessionKey(uniqueCode));
+  const key = getChallengeSessionKey(uniqueCode);
+  return window.localStorage.getItem(key);
 }
 
 export function setChallengeSessionToken(
@@ -40,9 +41,9 @@ export function setChallengeSessionToken(
   if (typeof window === "undefined") return;
   const key = getChallengeSessionKey(uniqueCode);
   if (token) {
-    window.sessionStorage.setItem(key, token);
+    window.localStorage.setItem(key, token);
   } else {
-    window.sessionStorage.removeItem(key);
+    window.localStorage.removeItem(key);
   }
 }
 

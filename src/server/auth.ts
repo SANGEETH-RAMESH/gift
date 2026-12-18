@@ -184,15 +184,13 @@ export function signChallengeSessionToken(
       sessionId,
       uniqueCode,
     },
-    24 * 60 * 60
+    30 * 24 * 60 * 60
   );
 }
 
 export function extractChallengeSessionToken(req: NextRequest): string | null {
   const headerToken = req.headers.get("x-challenge-session")?.trim();
-  if (headerToken) return headerToken;
-  const cookieToken = req.cookies.get("challenge_session")?.value?.trim();
-  return cookieToken || null;
+  return headerToken || null;
 }
 
 export function verifyChallengeSessionToken(

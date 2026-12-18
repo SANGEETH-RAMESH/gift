@@ -16,11 +16,6 @@ export const clueFormSchema = z.object({
     .trim()
     .min(3, "Clue text must be at least 3 characters")
     .max(500, "Clue text must be under 500 characters"),
-  expectedAnswer: z
-    .string()
-    .trim()
-    .min(1, "Expected answer is required")
-    .max(150, "Expected answer must be under 150 characters"),
 });
 
 export const challengeFormSchema = z.object({
@@ -44,6 +39,11 @@ export const challengeFormSchema = z.object({
     .max(150),
   designation: z.string().trim().max(120).optional().default(""),
   department: z.string().trim().max(120).optional().default(""),
+  expectedAnswer: z
+    .string()
+    .trim()
+    .min(1, "Expected answer is required")
+    .max(150, "Expected answer must be under 150 characters"),
   clues: z.tuple([clueFormSchema, clueFormSchema, clueFormSchema]),
   successMessage: z
     .string()

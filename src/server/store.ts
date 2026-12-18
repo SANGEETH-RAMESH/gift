@@ -12,6 +12,7 @@ export interface StoredChallenge {
   personImage: string;
   designation: string;
   department: string;
+  expectedAnswer?: string;
   clues: Clue[];
   successMessage: string;
   failureMessage: string;

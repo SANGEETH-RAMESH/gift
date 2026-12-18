@@ -33,7 +33,16 @@ export async function GET(
     failedAttempts: 0,
   };
 
-  return NextResponse.json({ challenge, analytics });
+  return NextResponse.json({
+    challenge: {
+      ...challenge,
+      expectedAnswer:
+        challenge.expectedAnswer ||
+        challenge.clues?.[0]?.expectedAnswer ||
+        challenge.personName,
+    },
+    analytics,
+  });
 }
 
 export async function PUT(
@@ -92,6 +101,7 @@ export async function PUT(
         personImage: newImage,
         designation: parsed.designation || "",
         department: parsed.department || "",
+        expectedAnswer: parsed.expectedAnswer,
         clues: parsed.clues,
         successMessage: parsed.successMessage,
         failureMessage: parsed.failureMessage,

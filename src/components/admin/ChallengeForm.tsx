@@ -75,21 +75,22 @@ export function ChallengeForm({ mode, initialChallenge }: ChallengeFormProps) {
       personName: initialChallenge?.personName || "",
       designation: initialChallenge?.designation || "",
       department: initialChallenge?.department || "",
+      expectedAnswer:
+        initialChallenge?.expectedAnswer ||
+        initialChallenge?.clues?.[0]?.expectedAnswer ||
+        "",
       clues: [
         {
           clueNumber: 1,
           clueText: initialChallenge?.clues?.[0]?.clueText || "",
-          expectedAnswer: initialChallenge?.clues?.[0]?.expectedAnswer || "",
         },
         {
           clueNumber: 2,
           clueText: initialChallenge?.clues?.[1]?.clueText || "",
-          expectedAnswer: initialChallenge?.clues?.[1]?.expectedAnswer || "",
         },
         {
           clueNumber: 3,
           clueText: initialChallenge?.clues?.[2]?.clueText || "",
-          expectedAnswer: initialChallenge?.clues?.[2]?.expectedAnswer || "",
         },
       ],
       successMessage:
@@ -98,7 +99,7 @@ export function ChallengeForm({ mode, initialChallenge }: ChallengeFormProps) {
       failureMessage:
         initialChallenge?.failureMessage ||
         "Better luck next Christmas! Time to pay closer attention to your friends!",
-      allowRetry: initialChallenge?.allowRetry ?? true,
+      allowRetry: false,
       qrSettings: {
         foregroundColor:
           initialChallenge?.qrSettings?.foregroundColor || "#14532d",
@@ -150,6 +151,7 @@ export function ChallengeForm({ mode, initialChallenge }: ChallengeFormProps) {
     formData.append("personName", values.personName);
     formData.append("designation", values.designation || "");
     formData.append("department", values.department || "");
+    formData.append("expectedAnswer", values.expectedAnswer);
     formData.append("clues", JSON.stringify(values.clues));
     formData.append("successMessage", values.successMessage);
     formData.append("failureMessage", values.failureMessage);
@@ -375,43 +377,45 @@ export function ChallengeForm({ mode, initialChallenge }: ChallengeFormProps) {
                   )}
                 </div>
 
-                <div className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50 px-4 py-2.5">
-                  <div>
-                    <p className="text-sm font-medium text-slate-800">
-                      Allow Try Again on Failure
-                    </p>
-                    <p className="text-xs text-slate-500">
-                      Show a Try Again button if the user fails all 3 clues.
-                    </p>
-                  </div>
-                  <Controller
-                    name="allowRetry"
-                    control={control}
-                    render={({ field }) => (
-                      <Switch
-                        checked={field.value}
-                        onCheckedChange={field.onChange}
-                      />
-                    )}
-                  />
-                </div>
               </div>
             </div>
           </CardContent>
         </Card>
 
-        {/* Three Clues */}
+        {/* Three Clues & Single Expected Answer */}
         <Card>
           <CardHeader>
             <CardTitle className="text-base">
-              Three Mystery Clues & Expected Answers
+              Expected Answer &amp; Three Mystery Clues
             </CardTitle>
             <p className="text-xs text-slate-500">
-              Each clue has its own expected answer. Verification trims whitespace
-              and ignores letter casing.
+              Set one expected answer for the challenge. Typing any part of the
+              name (for example, &ldquo;Sangeeth&rdquo; for &ldquo;Sangeeth
+              Ramesh&rdquo;) is accepted automatically, ignoring spaces and
+              letter case.
             </p>
           </CardHeader>
           <CardContent className="space-y-4">
+            <div className="space-y-1.5 rounded-xl border border-emerald-200/80 bg-emerald-50/40 p-4">
+              <Label htmlFor="expectedAnswer">
+                Expected Answer (Person&apos;s Name) *
+              </Label>
+              <Input
+                id="expectedAnswer"
+                placeholder="e.g., Sangeeth Ramesh"
+                {...register("expectedAnswer")}
+              />
+              {errors.expectedAnswer && (
+                <p className="text-xs text-red-600">
+                  {errors.expectedAnswer.message}
+                </p>
+              )}
+              <p className="text-[11px] text-slate-500">
+                Tip: Users can enter the full name or first name (e.g.,
+                Sangeeth). Separate optional aliases with commas.
+              </p>
+            </div>
+
             {([0, 1, 2] as const).map((index) => (
               <div
                 key={index}
@@ -433,22 +437,6 @@ export function ChallengeForm({ mode, initialChallenge }: ChallengeFormProps) {
                   {errors.clues?.[index]?.clueText && (
                     <p className="text-xs text-red-600">
                       {errors.clues[index]?.clueText?.message}
-                    </p>
-                  )}
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label htmlFor={`clue-answer-${index}`}>
-                    Expected Answer (Person&apos;s Name) *
-                  </Label>
-                  <Input
-                    id={`clue-answer-${index}`}
-                    placeholder="Exact name expected for this clue"
-                    {...register(`clues.${index}.expectedAnswer` as const)}
-                  />
-                  {errors.clues?.[index]?.expectedAnswer && (
-                    <p className="text-xs text-red-600">
-                      {errors.clues[index]?.expectedAnswer?.message}
                     </p>
                   )}
                 </div>

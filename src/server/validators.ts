@@ -32,11 +32,7 @@ export const serverClueSchema = z.object({
     .trim()
     .min(3, "Clue text must be at least 3 characters")
     .max(500, "Clue text must be under 500 characters"),
-  expectedAnswer: z
-    .string()
-    .trim()
-    .min(1, "Expected answer is required")
-    .max(150, "Expected answer must be under 150 characters"),
+  expectedAnswer: z.string().trim().max(150).optional(),
 });
 
 export const serverQrSettingsSchema = z.object({
@@ -52,62 +48,79 @@ export const serverQrSettingsSchema = z.object({
     .default("#ffffff"),
 });
 
-export const serverChallengeSchema = z.object({
-  title: z
-    .string()
-    .trim()
-    .min(2, "Challenge title must be at least 2 characters")
-    .max(150, "Challenge title must be under 150 characters"),
-  uniqueCode: z
-    .string()
-    .trim()
-    .regex(
-      /^[a-zA-Z0-9_-]{4,40}$/,
-      "Unique code must be 4-40 alphanumeric, dash, or underscore characters"
-    )
-    .optional(),
-  isActive: z.preprocess(parseBooleanField, z.boolean()).default(true),
-  personName: z
-    .string()
-    .trim()
-    .min(1, "Person's full name is required")
-    .max(150, "Person's name must be under 150 characters"),
-  personImage: z.string().trim().optional(),
-  designation: z.string().trim().max(120).optional().default(""),
-  department: z.string().trim().max(120).optional().default(""),
-  clues: z.preprocess(
-    parseJsonField,
-    z
-      .array(serverClueSchema)
-      .length(3, "Exactly 3 clues are required")
-      .refine(
-        (clues) =>
-          clues[0]?.clueNumber === 1 &&
-          clues[1]?.clueNumber === 2 &&
-          clues[2]?.clueNumber === 3,
-        "Clues must be numbered 1, 2, and 3 in order"
+export const serverChallengeSchema = z
+  .object({
+    title: z
+      .string()
+      .trim()
+      .min(2, "Challenge title must be at least 2 characters")
+      .max(150, "Challenge title must be under 150 characters"),
+    uniqueCode: z
+      .string()
+      .trim()
+      .regex(
+        /^[a-zA-Z0-9_-]{4,40}$/,
+        "Unique code must be 4-40 alphanumeric, dash, or underscore characters"
       )
-  ),
-  successMessage: z
-    .string()
-    .trim()
-    .min(1, "Success message is required")
-    .max(400)
-    .default("Congratulations! You found me! 🎉"),
-  failureMessage: z
-    .string()
-    .trim()
-    .min(1, "Failure message is required")
-    .max(400)
-    .default(
-      "Better luck next Christmas! Time to pay closer attention to your friends!"
+      .optional(),
+    isActive: z.preprocess(parseBooleanField, z.boolean()).default(true),
+    personName: z
+      .string()
+      .trim()
+      .min(1, "Person's full name is required")
+      .max(150, "Person's name must be under 150 characters"),
+    personImage: z.string().trim().optional(),
+    designation: z.string().trim().max(120).optional().default(""),
+    department: z.string().trim().max(120).optional().default(""),
+    expectedAnswer: z.string().trim().max(150).optional(),
+    clues: z.preprocess(
+      parseJsonField,
+      z
+        .array(serverClueSchema)
+        .length(3, "Exactly 3 clues are required")
+        .refine(
+          (clues) =>
+            clues[0]?.clueNumber === 1 &&
+            clues[1]?.clueNumber === 2 &&
+            clues[2]?.clueNumber === 3,
+          "Clues must be numbered 1, 2, and 3 in order"
+        )
     ),
-  allowRetry: z.preprocess(parseBooleanField, z.boolean()).default(true),
-  qrSettings: z
-    .preprocess(parseJsonField, serverQrSettingsSchema)
-    .optional()
-    .default({ foregroundColor: "#14532d", backgroundColor: "#ffffff" }),
-});
+    successMessage: z
+      .string()
+      .trim()
+      .min(1, "Success message is required")
+      .max(400)
+      .default("Congratulations! You found me! 🎉"),
+    failureMessage: z
+      .string()
+      .trim()
+      .min(1, "Failure message is required")
+      .max(400)
+      .default(
+        "Better luck next Christmas! Time to pay closer attention to your friends!"
+      ),
+    allowRetry: z.preprocess(parseBooleanField, z.boolean()).default(false),
+    qrSettings: z
+      .preprocess(parseJsonField, serverQrSettingsSchema)
+      .optional()
+      .default({ foregroundColor: "#14532d", backgroundColor: "#ffffff" }),
+  })
+  .transform((data) => {
+    const resolvedExpectedAnswer =
+      data.expectedAnswer?.trim() ||
+      data.clues[0]?.expectedAnswer?.trim() ||
+      data.personName.trim();
+    return {
+      ...data,
+      expectedAnswer: resolvedExpectedAnswer,
+      clues: data.clues.map((clue) => ({
+        clueNumber: clue.clueNumber,
+        clueText: clue.clueText,
+        expectedAnswer: clue.expectedAnswer?.trim() || resolvedExpectedAnswer,
+      })),
+    };
+  });
 
 export const serverStatusSchema = z.object({
   isActive: z.boolean(),
