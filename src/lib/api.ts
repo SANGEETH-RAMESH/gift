@@ -273,6 +273,7 @@ export async function startChallenge(uniqueCode: string, reset = false) {
 export interface SubmitAnswerResponse {
   correct: boolean;
   status: "in_progress" | "won" | "lost";
+  sessionToken?: string;
   solvedOnClue?: number;
   currentClueNumber?: 1 | 2 | 3;
   totalClues?: number;
@@ -287,7 +288,7 @@ export async function submitChallengeAnswer(
   answer: string,
   clueNumber: 1 | 2 | 3
 ) {
-  return request<SubmitAnswerResponse>(
+  const data = await request<SubmitAnswerResponse>(
     `/api/challenges/${encodeURIComponent(uniqueCode)}/answer`,
     {
       method: "POST",
@@ -295,4 +296,8 @@ export async function submitChallengeAnswer(
     },
     { challengeCode: uniqueCode }
   );
+  if (data.sessionToken) {
+    setChallengeSessionToken(uniqueCode, data.sessionToken);
+  }
+  return data;
 }

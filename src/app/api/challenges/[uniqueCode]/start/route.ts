@@ -47,30 +47,30 @@ export async function POST(
   if (existingToken) {
     const decoded = verifyChallengeSessionToken(existingToken);
     if (decoded && decoded.uniqueCode === uniqueCode) {
-      const existingSession = db.sessions[decoded.sessionId];
-      if (existingSession && existingSession.uniqueCode === uniqueCode) {
-        if (existingSession.status === "in_progress" && !shouldReset) {
-          return NextResponse.json({
-            sessionToken: existingToken,
-            status: existingSession.status,
-            currentClueNumber: existingSession.currentClueNumber,
-            totalClues: 3,
-            clue: getSafeClue(challenge, existingSession.currentClueNumber),
-          });
-        }
+      const storedSession = db.sessions[decoded.sessionId];
+      const activeStatus =
+        storedSession?.status ?? decoded.status ?? "in_progress";
+      const activeClue =
+        storedSession?.currentClueNumber ?? decoded.currentClueNumber ?? 1;
 
-        if (
-          existingSession.status === "won" ||
-          existingSession.status === "lost"
-        ) {
-          return NextResponse.json(
-            {
-              error:
-                "You have already submitted this challenge and cannot try again.",
-            },
-            { status: 403 }
-          );
-        }
+      if (activeStatus === "in_progress" && !shouldReset) {
+        return NextResponse.json({
+          sessionToken: existingToken,
+          status: activeStatus,
+          currentClueNumber: activeClue,
+          totalClues: 3,
+          clue: getSafeClue(challenge, activeClue),
+        });
+      }
+
+      if (activeStatus === "won" || activeStatus === "lost") {
+        return NextResponse.json(
+          {
+            error:
+              "You have already submitted this challenge and cannot try again.",
+          },
+          { status: 403 }
+        );
       }
     }
   }
@@ -94,7 +94,9 @@ export async function POST(
 
   const sessionToken = signChallengeSessionToken(
     sessionId,
-    challenge.uniqueCode
+    challenge.uniqueCode,
+    1,
+    "in_progress"
   );
 
   const response = NextResponse.json(
@@ -108,7 +110,6 @@ export async function POST(
     { status: 201 }
   );
 
-  // Clear any legacy cookie so clearing localStorage cleanly resets client attempts
   response.cookies.delete("challenge_session");
 
   return response;

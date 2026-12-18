@@ -71,6 +71,8 @@ export interface ChallengeSessionPayload extends BaseJwtPayload {
   type: "challenge_session";
   sessionId: string;
   uniqueCode: string;
+  currentClueNumber?: 1 | 2 | 3;
+  status?: "in_progress" | "won" | "lost";
 }
 
 function base64UrlEncode(input: Buffer | string): string {
@@ -176,13 +178,17 @@ export function getAuthenticatedAdmin(req: NextRequest): AdminUser | null {
 
 export function signChallengeSessionToken(
   sessionId: string,
-  uniqueCode: string
+  uniqueCode: string,
+  currentClueNumber: 1 | 2 | 3 = 1,
+  status: "in_progress" | "won" | "lost" = "in_progress"
 ): string {
   return signJwt(
     {
       type: "challenge_session",
       sessionId,
       uniqueCode,
+      currentClueNumber,
+      status,
     },
     30 * 24 * 60 * 60
   );

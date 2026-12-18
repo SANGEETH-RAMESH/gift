@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import fs from "fs";
+import os from "os";
 import path from "path";
 import { Clue, QrSettings } from "@/types";
 
@@ -47,8 +48,11 @@ interface DatabaseShape {
   sessions: Record<string, StoredSession>;
 }
 
-const DATA_DIR = path.resolve(process.cwd(), "data");
-const DB_PATH = path.join(DATA_DIR, "db.json");
+const BUNDLED_DATA_DIR = path.resolve(process.cwd(), "data");
+const BUNDLED_DB_PATH = path.join(BUNDLED_DATA_DIR, "db.json");
+
+const TMP_DATA_DIR = path.join(os.tmpdir(), "secret-santa-data");
+const TMP_DB_PATH = path.join(TMP_DATA_DIR, "db.json");
 
 function emptyDb(): DatabaseShape {
   return {
@@ -58,12 +62,10 @@ function emptyDb(): DatabaseShape {
   };
 }
 
-function readDb(): DatabaseShape {
+function readJsonAt(filePath: string): DatabaseShape | null {
   try {
-    if (!fs.existsSync(DB_PATH)) {
-      return emptyDb();
-    }
-    const raw = fs.readFileSync(DB_PATH, "utf8");
+    if (!fs.existsSync(filePath)) return null;
+    const raw = fs.readFileSync(filePath, "utf8");
     const parsed = JSON.parse(raw) as Partial<DatabaseShape>;
     return {
       challenges: Array.isArray(parsed.challenges) ? parsed.challenges : [],
@@ -71,24 +73,48 @@ function readDb(): DatabaseShape {
       sessions: parsed.sessions || {},
     };
   } catch {
-    return emptyDb();
+    return null;
   }
 }
 
-function writeDb(db: DatabaseShape): void {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
+function readDb(): DatabaseShape {
+  // Prefer /tmp copy if serverless runtime previously wrote updates there
+  const tmpData = readJsonAt(TMP_DB_PATH);
+  if (tmpData) return tmpData;
+
+  const bundledData = readJsonAt(BUNDLED_DB_PATH);
+  if (bundledData) return bundledData;
+
+  return emptyDb();
+}
+
+function writeJsonAtomic(dir: string, filePath: string, db: DatabaseShape): void {
+  if (!fs.existsSync(dir)) {
+    fs.mkdirSync(dir, { recursive: true });
   }
-  // Prune expired sessions on write
+  const tmpFile = `${filePath}.${crypto.randomBytes(4).toString("hex")}.tmp`;
+  fs.writeFileSync(tmpFile, JSON.stringify(db, null, 2), "utf8");
+  fs.renameSync(tmpFile, filePath);
+}
+
+function writeDb(db: DatabaseShape): void {
   const now = Date.now();
   for (const [id, session] of Object.entries(db.sessions)) {
     if (new Date(session.expiresAt).getTime() <= now) {
       delete db.sessions[id];
     }
   }
-  const tmpPath = `${DB_PATH}.${crypto.randomBytes(4).toString("hex")}.tmp`;
-  fs.writeFileSync(tmpPath, JSON.stringify(db, null, 2), "utf8");
-  fs.renameSync(tmpPath, DB_PATH);
+
+  try {
+    writeJsonAtomic(BUNDLED_DATA_DIR, BUNDLED_DB_PATH, db);
+  } catch {
+    // Vercel/serverless deployments have read-only process.cwd(); fall back to os.tmpdir()
+    try {
+      writeJsonAtomic(TMP_DATA_DIR, TMP_DB_PATH, db);
+    } catch {
+      // Ignore write failures if filesystem is strictly immutable
+    }
+  }
 }
 
 let writeQueue = Promise.resolve();

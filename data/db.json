@@ -1,0 +1,51 @@
+{
+  "challenges": [
+    {
+      "_id": "111d6b2ee3a7532aa330cfcd",
+      "title": "Creeeee",
+      "uniqueCode": "santa-xvdpura5",
+      "isActive": true,
+      "personName": "Sangeeth Ramesh",
+      "personImage": "/uploads/1797606998920-98113cafc2df815d.jpg",
+      "designation": "",
+      "department": "",
+      "expectedAnswer": "Sangeeth Ramesh",
+      "clues": [
+        {
+          "clueNumber": 1,
+          "clueText": "Hi my name is Developer",
+          "expectedAnswer": "Sangeeth Ramesh"
+        },
+        {
+          "clueNumber": 2,
+          "clueText": "heyyyyy",
+          "expectedAnswer": "Sangeeth Ramesh"
+        },
+        {
+          "clueNumber": 3,
+          "clueText": "Hellooooo",
+          "expectedAnswer": "Sangeeth Ramesh"
+        }
+      ],
+      "successMessage": "Congratulations! You found me! 🎉",
+      "failureMessage": "Better luck next Christmas! Time to pay closer attention to your friends!",
+      "allowRetry": true,
+      "qrSettings": {
+        "foregroundColor": "#14532d",
+        "backgroundColor": "#ffffff"
+      },
+      "createdAt": "2026-12-18T15:16:38.926Z",
+      "updatedAt": "2026-12-18T15:20:03.392Z"
+    }
+  ],
+  "analytics": {
+    "111d6b2ee3a7532aa330cfcd": {
+      "challengeId": "111d6b2ee3a7532aa330cfcd",
+      "totalScans": 15,
+      "successfulAttempts": 3,
+      "failedAttempts": 2,
+      "createdAt": "2026-12-18T15:16:38.926Z"
+    }
+  },
+  "sessions": {}
+}

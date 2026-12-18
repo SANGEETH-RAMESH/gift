@@ -57,11 +57,10 @@ export async function GET(
     });
   }
 
-  const session = db.sessions[decoded.sessionId];
+  const storedSession = db.sessions[decoded.sessionId];
   if (
-    !session ||
-    session.uniqueCode !== uniqueCode ||
-    new Date(session.expiresAt).getTime() <= Date.now()
+    storedSession &&
+    new Date(storedSession.expiresAt).getTime() <= Date.now()
   ) {
     return NextResponse.json({
       isActive: true,
@@ -71,7 +70,20 @@ export async function GET(
     });
   }
 
-  if (session.status === "won") {
+  const sessionStatus = storedSession?.status ?? decoded.status;
+  const currentClueNumber =
+    storedSession?.currentClueNumber ?? decoded.currentClueNumber;
+
+  if (!sessionStatus || !currentClueNumber) {
+    return NextResponse.json({
+      isActive: true,
+      hasSession: false,
+      title: challenge.title,
+      allowRetry: challenge.allowRetry,
+    });
+  }
+
+  if (sessionStatus === "won") {
     return NextResponse.json({
       isActive: true,
       hasSession: true,
@@ -81,7 +93,7 @@ export async function GET(
     });
   }
 
-  if (session.status === "lost") {
+  if (sessionStatus === "lost") {
     return NextResponse.json({
       isActive: true,
       hasSession: true,
@@ -93,14 +105,14 @@ export async function GET(
   }
 
   const clue = challenge.clues.find(
-    (c) => c.clueNumber === session.currentClueNumber
+    (c) => c.clueNumber === currentClueNumber
   );
 
   return NextResponse.json({
     isActive: true,
     hasSession: true,
     status: "in_progress",
-    currentClueNumber: session.currentClueNumber,
+    currentClueNumber,
     totalClues: 3,
     clue: clue
       ? { clueNumber: clue.clueNumber, clueText: clue.clueText }

@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ZodError } from "zod";
+import { isAnswerMatch } from "@/server/answerMatch";
 import {
   extractChallengeSessionToken,
+  signChallengeSessionToken,
   verifyChallengeSessionToken,
 } from "@/server/auth";
-import { isAnswerMatch } from "@/server/answerMatch";
 import { checkRateLimit, getClientKey } from "@/server/rateLimit";
 import { StoredChallenge, withStoreWrite } from "@/server/store";
 import { serverAnswerSchema } from "@/server/validators";
@@ -81,25 +82,23 @@ export async function POST(
         };
       }
 
-      const session = db.sessions[decoded.sessionId];
-      if (!session || session.uniqueCode !== uniqueCode) {
-        return {
-          status: 401,
-          body: { error: "Challenge session expired. Please start again." },
-        };
-      }
+      // Use stored session when available; fall back to signed JWT claims on stateless serverless cold starts
+      const existingStoredSession = db.sessions[decoded.sessionId];
+      const activeStatus =
+        existingStoredSession?.status ?? decoded.status ?? "in_progress";
+      const activeClueNumber =
+        existingStoredSession?.currentClueNumber ??
+        decoded.currentClueNumber ??
+        1;
 
-      if (session.status !== "in_progress") {
+      if (activeStatus !== "in_progress") {
         return {
           status: 409,
           body: { error: "This challenge attempt has already been completed." },
         };
       }
 
-      if (
-        clueNumber !== undefined &&
-        clueNumber !== session.currentClueNumber
-      ) {
+      if (clueNumber !== undefined && clueNumber !== activeClueNumber) {
         return {
           status: 409,
           body: { error: "Cannot skip or replay clues out of sequence." },
@@ -107,7 +106,7 @@ export async function POST(
       }
 
       const currentClue = challenge.clues.find(
-        (c) => c.clueNumber === session.currentClueNumber
+        (c) => c.clueNumber === activeClueNumber
       );
       if (!currentClue) {
         return { status: 500, body: { error: "Clue data not found" } };
@@ -119,38 +118,69 @@ export async function POST(
         challenge.personName;
       const isCorrect = isAnswerMatch(answer, expectedAnswer);
 
-      session.attemptsCount += 1;
+      const now = new Date();
+      const sessionRecord = existingStoredSession || {
+        sessionId: decoded.sessionId,
+        challengeId: challenge._id,
+        uniqueCode: challenge.uniqueCode,
+        currentClueNumber: activeClueNumber,
+        status: "in_progress" as const,
+        attemptsCount: 0,
+        createdAt: now.toISOString(),
+        expiresAt: new Date(
+          now.getTime() + 30 * 24 * 60 * 60 * 1000
+        ).toISOString(),
+      };
+
+      sessionRecord.attemptsCount += 1;
 
       const stats = db.analytics[challenge._id] || {
         challengeId: challenge._id,
         totalScans: 0,
         successfulAttempts: 0,
         failedAttempts: 0,
-        createdAt: new Date().toISOString(),
+        createdAt: now.toISOString(),
       };
 
       if (isCorrect) {
-        session.status = "won";
+        sessionRecord.status = "won";
+        db.sessions[decoded.sessionId] = sessionRecord;
         stats.successfulAttempts += 1;
         db.analytics[challenge._id] = stats;
+
+        const nextToken = signChallengeSessionToken(
+          decoded.sessionId,
+          uniqueCode,
+          activeClueNumber,
+          "won"
+        );
 
         return {
           status: 200,
           body: {
             correct: true,
             status: "won",
-            solvedOnClue: session.currentClueNumber,
+            sessionToken: nextToken,
+            solvedOnClue: activeClueNumber,
             person: buildPersonReveal(challenge),
             message: challenge.successMessage,
           },
         };
       }
 
-      if (session.currentClueNumber < 3) {
-        const nextClueNumber = (session.currentClueNumber + 1) as 2 | 3;
-        session.currentClueNumber = nextClueNumber;
+      if (activeClueNumber < 3) {
+        const nextClueNumber = (activeClueNumber + 1) as 2 | 3;
+        sessionRecord.currentClueNumber = nextClueNumber;
+        db.sessions[decoded.sessionId] = sessionRecord;
         const nextClue = challenge.clues.find(
           (c) => c.clueNumber === nextClueNumber
+        );
+
+        const nextToken = signChallengeSessionToken(
+          decoded.sessionId,
+          uniqueCode,
+          nextClueNumber,
+          "in_progress"
         );
 
         return {
@@ -158,6 +188,7 @@ export async function POST(
           body: {
             correct: false,
             status: "in_progress",
+            sessionToken: nextToken,
             currentClueNumber: nextClueNumber,
             totalClues: 3,
             clue: nextClue
@@ -167,15 +198,24 @@ export async function POST(
         };
       }
 
-      session.status = "lost";
+      sessionRecord.status = "lost";
+      db.sessions[decoded.sessionId] = sessionRecord;
       stats.failedAttempts += 1;
       db.analytics[challenge._id] = stats;
+
+      const nextToken = signChallengeSessionToken(
+        decoded.sessionId,
+        uniqueCode,
+        3,
+        "lost"
+      );
 
       return {
         status: 200,
         body: {
           correct: false,
           status: "lost",
+          sessionToken: nextToken,
           allowRetry: challenge.allowRetry,
           person: buildPersonReveal(challenge),
           message: challenge.failureMessage,

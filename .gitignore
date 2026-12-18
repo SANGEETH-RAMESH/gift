@@ -39,6 +39,5 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# Runtime data & user uploads
-/data/
-/uploads/
+# Temporary runtime files (keep data/db.json & uploads for deployment)
+/data/*.tmp
